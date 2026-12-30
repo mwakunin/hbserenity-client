@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import type { BookingRow } from "@/lib/dashboard";
 import type { PropertySummary } from "@/components/property-card";
 
+import { getMpesaSettings } from "@/app/admin/settings/actions";
 import { ApiError, apiGet } from "@/lib/api/client";
 import { recentWindow, summarise, windowOf } from "@/lib/dashboard";
 import { formatDate, formatMoney, pluralise } from "@/lib/format";
@@ -22,11 +23,12 @@ export default async function AdminDashboardPage() {
   let bookings: BookingRow[];
   let properties: PropertySummary[];
   let takings: { receivedCents: number; refundedCents: number; netCents: number };
+  let takesMpesa: boolean;
   try {
     // An admin session sees every booking; a guest would see only their own,
     // so a non-admin landing here gets a truthful but empty dashboard rather
     // than someone else's data.
-    const [bookingPage, propertyPage, paymentPage] = await Promise.all([
+    const [bookingPage, propertyPage, paymentPage, mpesa] = await Promise.all([
       apiGet<"/bookings">("/bookings?limit=100", { authenticated: true }),
       apiGet<"/properties">("/properties?limit=100"),
       // `limit=1` because only the totals are wanted here: they are computed
@@ -36,10 +38,12 @@ export default async function AdminDashboardPage() {
         `/admin/payments?from=${earned.from}&to=${earned.to}&limit=1`,
         { authenticated: true },
       ),
+      getMpesaSettings(),
     ]);
     bookings = bookingPage.data;
     properties = propertyPage.data;
     takings = paymentPage.totals;
+    takesMpesa = mpesa.isConfigured;
   }
   catch (error) {
     // requireAdmin() has already run, so these are the API disagreeing with
@@ -62,6 +66,8 @@ export default async function AdminDashboardPage() {
         The next 30 days across your published listings, and what came in over
         the last 30.
       </p>
+
+      <FirstSteps hasHome={properties.length > 0} takesMpesa={takesMpesa} />
 
       <div className="mt-5 grid gap-3">
         <Stat
@@ -161,6 +167,30 @@ export default async function AdminDashboardPage() {
         </p>
       </section>
     </div>
+  );
+}
+
+/** What is left to do before a guest can book. Gone once there is nothing. */
+function FirstSteps({ hasHome, takesMpesa }: { hasHome: boolean; takesMpesa: boolean }) {
+  if (hasHome && takesMpesa)
+    return null;
+
+  const steps = [
+    { done: hasHome, href: "/admin/properties/new", text: "Add a home and publish it" },
+    { done: takesMpesa, href: "/admin/settings", text: "Add the M-Pesa number guests pay to" },
+  ];
+
+  return (
+    <section className="mt-5 rounded-lg bg-secondary-container p-4 text-on-secondary-container">
+      <h2 className="text-sm font-medium">Before guests can book</h2>
+      <ul className="mt-2 space-y-1.5 text-sm">
+        {steps.filter(step => !step.done).map(step => (
+          <li key={step.text}>
+            <Link href={step.href} className="underline">{step.text}</Link>
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }
 

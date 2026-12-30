@@ -45,9 +45,7 @@ export default async function BookingPage({ params }: PageProps<"/bookings/[id]"
     throw error;
   }
 
-  const property = await apiGet<"/properties/{id}">(`/properties/${booking.propertyId}`, {
-    revalidate: 60,
-  });
+  const property = await apiGet<"/properties/{id}">(`/properties/${booking.propertyId}`);
 
   // Never includes checkoutRequestId — the API withholds it from every
   // endpoint, because it is all a forged callback would need.

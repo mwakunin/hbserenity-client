@@ -17,7 +17,6 @@ export async function getAvailability(propertyId: string, from: string, to: stri
   const search = new URLSearchParams({ from, to });
   return apiGet<"/properties/{id}/availability">(
     `/properties/${propertyId}/availability?${search}`,
-    { revalidate: 0 },
   );
 }
 

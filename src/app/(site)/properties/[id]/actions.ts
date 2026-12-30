@@ -84,17 +84,19 @@ export async function createBooking(
       if (error.status === 401)
         return { status: "unauthenticated" };
 
-      // 409 is the overlap constraint firing — someone else booked these
-      // nights while this guest was deciding. It is the expected outcome of a
-      // race, not a fault.
+      const body = error.body as { message?: string } | null;
+
+      // 409 is usually the overlap constraint firing — someone else booked
+      // these nights while this guest was deciding, which is the expected
+      // outcome of a race, not a fault. It is also a host who stopped being
+      // able to take payment. The API says which, in words meant for the guest.
       if (error.status === 409) {
         return {
           status: "unavailable",
-          message: "Those dates have just been taken. Please choose another range.",
+          message: body?.message ?? "Those dates have just been taken. Please choose another range.",
         };
       }
 
-      const body = error.body as { message?: string } | null;
       return {
         status: "invalid",
         message: body?.message ?? "That booking could not be created.",

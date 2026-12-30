@@ -1,7 +1,7 @@
 import type { NextConfig } from "next";
 
 /**
- * The API lives in a separate repository (hbserenity-api) and is reached
+ * The API lives in a separate repository and is reached
  * through a rewrite rather than called directly from the browser.
  *
  * That is what keeps CORS out of the picture entirely: every request the
@@ -9,12 +9,11 @@ import type { NextConfig } from "next";
  * Session cookies stay first-party, so the API needs no CORS middleware and no
  * `SameSite=None`.
  *
- * It also means `BETTER_AUTH_URL` on the API must be set to **this** app's
- * public origin, not the API's own host. Better Auth defaults `trustedOrigins`
- * to `baseURL` and checks the Origin header on state-changing requests; the
- * rewrite forwards the browser's Origin, so an API configured with its own
- * hostname would reject sign-in. Pointing the base URL here also makes
- * verification and password-reset links land where the user actually is.
+ * It also means `BETTER_AUTH_URL` on the API must be **this** app's public
+ * origin at the root domain, not the API's own host. Better Auth checks the
+ * Origin header on state-changing requests, and the API trusts that origin and
+ * every host's subdomain of it. The rewrite forwards the browser's Origin, so
+ * an API configured with its own hostname would reject sign-in.
  *
  * Returning a plain array runs these as `afterFiles`, so anything under
  * `src/app/api/**` wins and only unmatched paths fall through to the API —
@@ -25,6 +24,8 @@ import type { NextConfig } from "next";
  * `/admin/...`). Those are NOT proxied, because nothing needs them in the
  * browser: server components fetch them server-side against `API_ORIGIN`,
  * where CORS does not apply and the extra hop through this process is wasted.
+ * They also have to say whose site the visitor is on, which `lib/api/client.ts`
+ * does and a rewrite does not.
  * The rewrite exists for the one client that genuinely runs in the browser —
  * the Better Auth client, which needs its cookies to be first-party.
  *

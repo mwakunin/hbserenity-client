@@ -1,6 +1,8 @@
 import type { Metadata, Viewport } from "next";
 import { Montserrat, Playfair_Display } from "next/font/google";
 import "./globals.css";
+import { DEFAULT_COLOUR } from "@/lib/colours";
+import { getSite, PRODUCT_NAME } from "@/lib/site";
 import { cn } from "@/lib/utils";
 
 /*
@@ -29,28 +31,43 @@ const montserrat = Montserrat({
   display: "swap",
 });
 
-export const metadata: Metadata = {
-  title: {
-    default: "Homes by Serenity",
-    template: "%s · Homes by Serenity",
-  },
-  description:
-    "Short-term stays along the Kenyan coast and beyond. Book directly with the host and pay by M-Pesa.",
-};
+/** Every page is titled with the name of the host whose site it is on. */
+export async function generateMetadata(): Promise<Metadata> {
+  const site = await getSite();
+  const name = site.status === "open" ? site.host.name : PRODUCT_NAME;
+
+  return {
+    title: { default: name, template: `%s · ${name}` },
+    ...(site.status === "open" && { description: `Book a stay directly with ${name}.` }),
+  };
+}
 
 // The design is drawn for mobile, so the viewport is declared rather than left
 // to the browser's desktop-width emulation.
-export const viewport: Viewport = {
-  width: "device-width",
-  initialScale: 1,
-  themeColor: "#001e40",
-};
+export async function generateViewport(): Promise<Viewport> {
+  return {
+    width: "device-width",
+    initialScale: 1,
+    themeColor: await brandColour() ?? DEFAULT_COLOUR,
+  };
+}
 
-export default function RootLayout({ children }: LayoutProps<"/">) {
+/** The colour of the host whose site this is, if they have chosen one. */
+async function brandColour() {
+  const site = await getSite();
+  return site.status === "open" ? site.host.brandColour : null;
+}
+
+export default async function RootLayout({ children }: LayoutProps<"/">) {
+  const colour = await brandColour();
+
   return (
     <html
       lang="en"
       className={cn("h-full antialiased", playfair.variable, montserrat.variable)}
+      // Every button, link and header is painted with this one variable. The API
+      // only accepts a colour that white text can be read on.
+      style={colour ? { "--primary": colour } as React.CSSProperties : undefined}
     >
       <body className="min-h-full flex flex-col">{children}</body>
     </html>

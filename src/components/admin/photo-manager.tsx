@@ -10,6 +10,7 @@ import {
   removeImage,
   setCoverImage,
 } from "@/app/admin/properties/actions";
+import { uploadFile } from "@/lib/upload";
 
 interface PropertyImage {
   id: string;
@@ -49,7 +50,7 @@ export function PhotoManager({
     try {
       let auth;
       try {
-        auth = await getUploadAuth(propertyId);
+        auth = await getUploadAuth(propertyId, file.name);
       }
       catch {
         // 409 here means the API has no ImageKit credentials — the normal
@@ -61,26 +62,14 @@ export function PhotoManager({
         return;
       }
 
-      const body = new FormData();
-      body.append("file", file);
-      body.append("fileName", file.name);
-      body.append("publicKey", auth.publicKey);
-      body.append("signature", auth.signature);
-      body.append("expire", String(auth.expire));
-      body.append("token", auth.token);
-
-      const res = await fetch("https://upload.imagekit.io/api/v1/files/upload", {
-        method: "POST",
-        body,
-      });
-
-      if (!res.ok) {
-        const detail = await res.json().catch(() => null);
-        setError(detail?.message ?? "ImageKit rejected the upload.");
+      let uploaded;
+      try {
+        uploaded = await uploadFile(auth, file);
+      }
+      catch (failed) {
+        setError((failed as Error).message);
         return;
       }
-
-      const uploaded = await res.json() as { url: string; fileId: string };
 
       const attached = await attachImage(propertyId, {
         url: uploaded.url,

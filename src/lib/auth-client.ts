@@ -10,14 +10,14 @@ import { createAuthClient } from "better-auth/react";
  * browser only ever sees this origin, so the session cookie is first-party and
  * no CORS is involved.
  *
- * The counterpart on the API side is that `BETTER_AUTH_URL` must be set to
- * this app's public origin. Better Auth defaults `trustedOrigins` to
- * `baseURL` and checks the Origin header on state-changing requests; the
- * rewrite forwards the browser's Origin, so an API pointed at its own
- * hostname answers 403 INVALID_ORIGIN to every sign-in.
+ * The counterpart on the API side is that `BETTER_AUTH_URL` must be this app's
+ * public origin at the root domain. The API trusts that and every host's
+ * subdomain of it, and checks the Origin header on state-changing requests. The
+ * rewrite forwards the browser's Origin, so an API pointed at its own hostname
+ * answers 403 INVALID_ORIGIN to every sign-in.
  */
 export const authClient = createAuthClient({
   baseURL: "",
 });
 
-export const { signIn, signUp, signOut, useSession } = authClient;
+export const { signIn, signUp, signOut, useSession, requestPasswordReset, resetPassword } = authClient;
