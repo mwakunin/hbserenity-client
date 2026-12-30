@@ -6,10 +6,13 @@ import { PropertyFilters } from "@/components/property-filters";
 import { apiGet } from "@/lib/api/client";
 import { appliedFilters } from "@/lib/search-filters";
 import { pluralise } from "@/lib/format";
+import { requireHost } from "@/lib/site";
 
 export const metadata = { title: "Search stays" };
 
 export default async function PropertiesPage({ searchParams }: PageProps<"/properties">) {
+  await requireHost();
+
   const params = await searchParams;
   const applied = appliedFilters(params);
 

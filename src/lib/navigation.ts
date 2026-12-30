@@ -5,7 +5,7 @@
  * value crafted to match this origin resolves to somewhere unreachable rather
  * than to a site someone controls.
  */
-const SAME_SITE_BASE = "https://hbserenity.invalid";
+const SAME_SITE_BASE = "https://site.invalid";
 
 /**
  * Where a sign-in may send someone afterwards.

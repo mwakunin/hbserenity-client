@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 
@@ -17,9 +18,13 @@ import { signIn, signUp } from "@/lib/auth-client";
  * These calls go to `/api/auth/*` on this origin and are forwarded to the API
  * by the rewrite, which is what keeps the session cookie first-party.
  */
-export function SignInForm({ next }: { next: string }) {
+export function SignInForm({ next, isNew = false }: {
+  next: string;
+  /** Start with creating an account, for somebody who cannot have one yet. */
+  isNew?: boolean;
+}) {
   const router = useRouter();
-  const [mode, setMode] = useState<"in" | "up">("in");
+  const [mode, setMode] = useState<"in" | "up">(isNew ? "up" : "in");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [name, setName] = useState("");
@@ -36,7 +41,8 @@ export function SignInForm({ next }: { next: string }) {
     try {
       result = mode === "in"
         ? await signIn.email({ email, password })
-        : await signUp.email({ email, password, name });
+        // The link that confirms their email leads on to where they were going.
+        : await signUp.email({ email, password, name, callbackURL: next });
     }
     catch {
       // Better Auth returns errors in `result.error` rather than throwing, so
@@ -58,8 +64,9 @@ export function SignInForm({ next }: { next: string }) {
     // When the API can send mail it requires verification, and sign-up then
     // returns no session on purpose — so the address cannot be claimed by
     // whoever types it first. Redirecting would land on a page that bounces
-    // straight back here.
-    if (mode === "up" && !result.data?.user) {
+    // straight back here. The answer names the user either way, so it is the
+    // missing token that tells.
+    if (mode === "up" && !result.data?.token) {
       setCheckInbox(true);
       return;
     }
@@ -139,6 +146,12 @@ export function SignInForm({ next }: { next: string }) {
       >
         {mode === "in" ? "New here? Create an account" : "Already have an account? Sign in"}
       </button>
+
+      {mode === "in" && (
+        <Link href="/forgot-password" className="block text-center text-xs text-primary underline">
+          Forgot your password?
+        </Link>
+      )}
     </form>
   );
 }

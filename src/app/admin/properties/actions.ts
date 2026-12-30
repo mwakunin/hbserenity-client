@@ -1,9 +1,13 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+
+import type { PostBody, PostResponse } from "@/lib/api/client";
+import type { Refusal } from "@/lib/api/refusal";
 import type { PropertyInput, RateInput } from "@/lib/schemas/property";
 
 import { ApiError, apiGet, apiSend } from "@/lib/api/client";
+import { refusalFrom } from "@/lib/api/refusal";
 import { propertyInput, rateInput } from "@/lib/schemas/property";
 
 /**
@@ -16,30 +20,7 @@ import { propertyInput, rateInput } from "@/lib/schemas/property";
  * source of truth.
  */
 
-export type SaveResult =
-  | { status: "ok"; id: string }
-  | { status: "invalid"; message: string; field?: string }
-  | { status: "unauthenticated" };
-
-function fromApiError(error: unknown): SaveResult {
-  if (!(error instanceof ApiError))
-    throw error;
-
-  if (error.status === 401 || error.status === 403)
-    return { status: "unauthenticated" };
-
-  const body = error.body as {
-    message?: string;
-    error?: { issues?: { message: string; path?: (string | number)[] }[] };
-  } | null;
-
-  const issue = body?.error?.issues?.[0];
-  return {
-    status: "invalid",
-    message: issue?.message ?? body?.message ?? "That could not be saved.",
-    field: issue?.path?.[0] ? String(issue.path[0]) : undefined,
-  };
-}
+export type SaveResult = { status: "ok"; id: string } | Refusal;
 
 export async function createProperty(input: PropertyInput): Promise<SaveResult> {
   const parsed = propertyInput.safeParse(input);
@@ -54,7 +35,7 @@ export async function createProperty(input: PropertyInput): Promise<SaveResult> 
     return { status: "ok", id: created.id };
   }
   catch (error) {
-    return fromApiError(error);
+    return refusalFrom(error);
   }
 }
 
@@ -70,7 +51,7 @@ export async function updateProperty(
     return { status: "ok", id };
   }
   catch (error) {
-    return fromApiError(error);
+    return refusalFrom(error);
   }
 }
 
@@ -107,20 +88,15 @@ export async function deleteProperty(id: string): Promise<DeleteResult> {
 // --- photos ---------------------------------------------------------------
 
 /**
- * Credentials for one direct-to-ImageKit upload.
+ * Permission for one direct-to-ImageKit upload, and where to send it.
  *
  * Answers 409 when the API has no ImageKit credentials configured, which is
  * the normal state of a local checkout — worth saying plainly rather than
  * surfacing as "the upload failed".
  */
-export async function getUploadAuth(propertyId: string) {
-  return apiSend<{
-    token: string;
-    expire: number;
-    signature: string;
-    publicKey: string;
-    urlEndpoint: string;
-  }>(`/properties/${propertyId}/images/upload-auth`, "POST");
+export async function getUploadAuth(propertyId: string, fileName: string) {
+  const body: PostBody<"/properties/{id}/images/upload-auth"> = { fileName };
+  return apiSend<PostResponse<"/properties/{id}/images/upload-auth">>(`/properties/${propertyId}/images/upload-auth`, "POST", body);
 }
 
 export async function attachImage(
@@ -134,7 +110,7 @@ export async function attachImage(
     return { status: "ok" as const };
   }
   catch (error) {
-    return fromApiError(error);
+    return refusalFrom(error);
   }
 }
 
@@ -157,7 +133,7 @@ export async function removeImage(propertyId: string, imageId: string) {
         message: "ImageKit would not delete the file, so the photo was kept. Try again.",
       };
     }
-    return fromApiError(error);
+    return refusalFrom(error);
   }
 }
 
@@ -169,7 +145,7 @@ export async function setCoverImage(propertyId: string, imageId: string) {
     return { status: "ok" as const };
   }
   catch (error) {
-    return fromApiError(error);
+    return refusalFrom(error);
   }
 }
 
@@ -204,7 +180,7 @@ export async function createRate(input: RateInput): Promise<SaveResult> {
         field: "startDate",
       };
     }
-    return fromApiError(error);
+    return refusalFrom(error);
   }
 }
 
@@ -215,15 +191,15 @@ export async function deleteRate(propertyId: string, rateId: string) {
     return { status: "ok" as const };
   }
   catch (error) {
-    return fromApiError(error);
+    return refusalFrom(error);
   }
 }
 
 // --- amenities ------------------------------------------------------------
 
-/** The catalogue every listing picks from. Public, so no session is needed. */
+/** This host's own list, which their listings pick from. Public, so no session is needed. */
 export async function listAmenities() {
-  return apiGet<"/amenities">("/amenities", { revalidate: 300 });
+  return apiGet<"/amenities">("/amenities");
 }
 
 /**
@@ -242,6 +218,6 @@ export async function setAmenities(propertyId: string, amenityIds: string[]) {
     return { status: "ok" as const };
   }
   catch (error) {
-    return fromApiError(error);
+    return refusalFrom(error);
   }
 }

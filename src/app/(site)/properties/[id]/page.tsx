@@ -1,16 +1,16 @@
 import { notFound } from "next/navigation";
 
 import { BookingPanel } from "@/components/booking-panel";
+import { HostContacts } from "@/components/host-contacts";
 import { PropertyGallery } from "@/components/property-gallery";
 import { ApiError, apiGet } from "@/lib/api/client";
-import { pluralise } from "@/lib/format";
-
-export const revalidate = 60;
+import { formatMoney, pluralise } from "@/lib/format";
+import { requireHost } from "@/lib/site";
 
 type Property = Awaited<ReturnType<typeof loadProperty>>;
 
 async function loadProperty(id: string) {
-  return apiGet<"/properties/{id}">(`/properties/${id}`, { revalidate: 60 });
+  return apiGet<"/properties/{id}">(`/properties/${id}`);
 }
 
 export async function generateMetadata({ params }: PageProps<"/properties/[id]">) {
@@ -27,6 +27,7 @@ export async function generateMetadata({ params }: PageProps<"/properties/[id]">
 
 export default async function PropertyPage({ params }: PageProps<"/properties/[id]">) {
   const { id } = await params;
+  const host = await requireHost();
 
   let property: Property;
   try {
@@ -48,11 +49,10 @@ export default async function PropertyPage({ params }: PageProps<"/properties/[i
    */
   const reviews = await apiGet<"/properties/{id}/reviews">(
     `/properties/${id}/reviews?limit=3`,
-    { revalidate: 60 },
   ).then(data => ({ ok: true as const, data })).catch(() => ({ ok: false as const }));
 
   return (
-    <article className="pb-28">
+    <article className={host.takesBookings ? "pb-28" : "pb-10"}>
       <PropertyGallery images={property.images} title={property.title} />
 
       <div className="px-4">
@@ -164,12 +164,34 @@ export default async function PropertyPage({ params }: PageProps<"/properties/[i
         </section>
       </div>
 
-      <BookingPanel
-        propertyId={property.id}
-        maxGuests={property.maxGuests}
-        pricePerNightCents={property.pricePerNightCents}
-        currency={property.currency}
-      />
+      {/*
+        A booking holds its nights until it is paid for, and M-Pesa is the only
+        way to pay. So a host who cannot be paid yet is contacted instead, and
+        so is one whose plan has run out. The API refuses the booking too.
+      */}
+      {host.takesBookings
+        ? (
+            <BookingPanel
+              propertyId={property.id}
+              maxGuests={property.maxGuests}
+              pricePerNightCents={property.pricePerNightCents}
+              currency={property.currency}
+            />
+          )
+        : (
+            <section className="mx-4 mt-8 space-y-2 rounded-lg bg-surface-container p-5 text-sm text-on-surface-variant">
+              <p className="text-lg font-semibold text-on-surface">
+                {formatMoney(property.pricePerNightCents, property.currency)}
+                <span className="text-sm font-normal text-on-surface-variant"> per night</span>
+              </p>
+              <p>
+                {host.name}
+                {" is not taking bookings online at the moment."}
+                {(host.phone || host.email) && " Contact them to book."}
+              </p>
+              <HostContacts host={host} />
+            </section>
+          )}
     </article>
   );
 }

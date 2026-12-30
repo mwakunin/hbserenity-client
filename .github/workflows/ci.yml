@@ -76,39 +76,10 @@ jobs:
 
       - run: pnpm install --frozen-lockfile
 
-      # `next build` prerenders the home page, which fetches listings — so a
-      # build with nothing to talk to fails on a connection refused rather
-      # than on anything about this code.
-      #
-      # A stub, not the real API. Standing the API up here would mean its
-      # repository, Postgres and Redis in a workflow that is meant to answer
-      # one question: does this app compile and render. What this cannot catch
-      # is a contract change, and `schema.d.ts` being generated from the real
-      # document is what covers that.
-      - name: Stub the API for prerendering
-        run: |
-          cat > /tmp/stub-api.mjs <<'JS'
-          import { createServer } from "node:http";
-
-          const empty = {
-            data: [],
-            meta: { page: 1, limit: 20, total: 0, totalPages: 0 },
-          };
-
-          createServer((req, res) => {
-            res.writeHead(200, { "content-type": "application/json" });
-            res.end(JSON.stringify(empty));
-          }).listen(9999, () => console.log("stub API on :9999"));
-          JS
-          node /tmp/stub-api.mjs &
-          # Fail here rather than inside the build, where the cause is buried.
-          for i in $(seq 1 20); do
-            curl -sf http://localhost:9999/properties >/dev/null && exit 0
-            sleep 1
-          done
-          echo "stub API did not start" >&2
-          exit 1
-
+      # No API is running here, and none should be needed: every page depends on
+      # whose site it is, so none can be made before a visitor asks. A build
+      # that fails on a refused connection means a page stopped looking at the
+      # address, and would show one host's content on every host's site.
       - name: Build
         run: pnpm build
         env:

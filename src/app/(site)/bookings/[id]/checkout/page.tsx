@@ -34,9 +34,7 @@ export default async function CheckoutPage({ params }: PageProps<"/bookings/[id]
   if (booking.status !== "pending_payment")
     redirect(`/bookings/${id}`);
 
-  const property = await apiGet<"/properties/{id}">(`/properties/${booking.propertyId}`, {
-    revalidate: 60,
-  });
+  const property = await apiGet<"/properties/{id}">(`/properties/${booking.propertyId}`);
   const cover = property.images.find(i => i.isCover) ?? property.images[0];
   const nights = nightsBetween(booking.checkIn, booking.checkOut);
 

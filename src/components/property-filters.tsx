@@ -111,7 +111,7 @@ export function PropertyFilters() {
         <input
           value={town}
           onChange={e => setTown(e.target.value)}
-          placeholder="Town, e.g. Diani"
+          placeholder="Town"
           className="rounded-md border border-outline-variant bg-surface px-3 py-2 text-sm text-on-surface"
         />
         <input

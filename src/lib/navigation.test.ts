@@ -51,9 +51,9 @@ describe("safeNext", () => {
     ["several control characters", "/\n\t\r/evil.example"],
     ["a control character mid-path", "/book\nings//evil.example"],
   ])("refuses a %s that resolves off-site", (_label, input) => {
-    const resolved = new URL(safeNext(input), "https://hbserenity.test");
+    const resolved = new URL(safeNext(input), "https://site.test");
 
-    expect(resolved.origin).toBe("https://hbserenity.test");
+    expect(resolved.origin).toBe("https://site.test");
   });
 
   // The value handed onward is the parser's, not the caller's, so nothing
