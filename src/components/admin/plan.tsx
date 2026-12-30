@@ -41,12 +41,17 @@ function PayPlan({ priceCents, payments }: { priceCents: number; payments: Plan[
   const [months, setMonths] = useState(1);
   // One may be under way from before, if the page was left and opened again.
   const [watched, setWatched] = useState(payments.find(payment => payment.status === "pending")?.id ?? null);
+  // Asking again does not end the first prompt, which can still be paid. So it
+  // is watched until another one has really gone out.
+  const [isRetrying, setIsRetrying] = useState(false);
 
   const pay = useMutation({
     mutationFn: payPlan,
     onSuccess: (result) => {
-      if (result.status === "sent")
+      if (result.status === "sent") {
         setWatched(result.paymentId);
+        setIsRetrying(false);
+      }
       else if (result.status === "unauthenticated")
         router.push("/sign-in?next=%2Fadmin%2Fsettings");
     },
@@ -75,14 +80,16 @@ function PayPlan({ priceCents, payments }: { priceCents: number; payments: Plan[
     );
   }
 
-  if (watched && (outcome === undefined || outcome === "pending")) {
+  const isWaiting = watched !== null && (outcome === undefined || outcome === "pending");
+
+  if (isWaiting && !isRetrying) {
     return (
       <div role="status" className="space-y-1 rounded-lg bg-surface-container p-4">
         <p className="text-sm font-medium text-on-surface">Check your phone</p>
         <p className="text-xs leading-relaxed text-on-surface-variant">
           Enter your M-Pesa PIN to pay. This page changes when Safaricom confirms it.
         </p>
-        <button type="button" onClick={() => setWatched(null)} className="text-xs text-primary underline">
+        <button type="button" onClick={() => setIsRetrying(true)} className="text-xs text-primary underline">
           Nothing arrived? Try again
         </button>
       </div>
@@ -95,7 +102,7 @@ function PayPlan({ priceCents, payments }: { priceCents: number; payments: Plan[
     ? "The payment could not be started. Please try again."
     : refused && !phoneProblem
       ? refused.message
-      : outcome
+      : outcome && !isWaiting && !pay.isPending
         ? "The last payment did not go through, and nothing was added. You can try again."
         : null;
 
@@ -103,7 +110,6 @@ function PayPlan({ priceCents, payments }: { priceCents: number; payments: Plan[
     <form
       onSubmit={(event) => {
         event.preventDefault();
-        setWatched(null);
         pay.mutate({ phoneNumber: String(new FormData(event.currentTarget).get("phoneNumber")), months });
       }}
       className="space-y-3 rounded-lg bg-surface-container p-3"

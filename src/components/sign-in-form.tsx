@@ -64,8 +64,9 @@ export function SignInForm({ next, isNew = false }: {
     // When the API can send mail it requires verification, and sign-up then
     // returns no session on purpose — so the address cannot be claimed by
     // whoever types it first. Redirecting would land on a page that bounces
-    // straight back here.
-    if (mode === "up" && !result.data?.user) {
+    // straight back here. The answer names the user either way, so it is the
+    // missing token that tells.
+    if (mode === "up" && !result.data?.token) {
       setCheckInbox(true);
       return;
     }
